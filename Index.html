@@ -1,0 +1,2046 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>จับผิดภาพ (Spot the Difference) — เกมภาษาไทย</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --panel-bg: rgba(17, 24, 39, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --success: #22c55e;
+      --danger: #f43f5e;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100dvh;
+      margin: 0;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(168, 85, 247, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 95%, rgba(34, 197, 94, 0.08), transparent 42%);
+    }
+
+    .font-display-num {
+      font-family: 'Fredoka', 'Prompt', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .glass-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.65);
+    }
+
+    /* เอฟเฟกต์สั่นเบาๆ เมื่อคลิกผิด */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-7px) rotate(-0.6deg); }
+      36% { transform: translateX(7px) rotate(0.6deg); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(5px); }
+      90% { transform: translateX(-2px); }
+    }
+
+    .shake-effect {
+      animation: gentleShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* ปุ่มเกมมีมิติ นูน เด้ง */
+    .game-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .game-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    .game-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .game-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    canvas.scene-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      touch-action: manipulation;
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    /* ซ่อน scrollbar แต่ยังเลื่อนได้ */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-400 selection:text-slate-950">
+  <div id="app" class="min-h-dvh flex flex-col justify-between max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 gap-3 sm:gap-4">
+
+    <!-- ส่วนหัว: ชื่อเกม เลือกด่าน และปุ่มควบคุม -->
+    <header class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 via-cyan-400 to-indigo-500 flex items-center justify-center text-slate-950 font-bold text-xl shadow-lg shadow-sky-500/25">
+          🔍
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">จับผิดภาพ</h1>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Canvas Edition
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">เปรียบเทียบ 2 ภาพ แล้วแตะจุดที่แตกต่างกันให้ครบทั้ง 5 จุดก่อนหมดเวลา</p>
+        </div>
+      </div>
+
+      <!-- ตัวเลือกด่าน -->
+      <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5" role="tablist" aria-label="เลือกด่าน">
+        <button data-level="0" class="level-tab game-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap border transition-all">
+          🏔️ 1. ภูเขาและบ้าน
+        </button>
+        <button data-level="1" class="level-tab game-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap border transition-all">
+          🌃 2. เมืองยามค่ำคืน
+        </button>
+        <button data-level="2" class="level-tab game-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap border transition-all">
+          🐠 3. ใต้ท้องทะเล
+        </button>
+      </div>
+
+      <!-- ปุ่มเสียง / เริ่มใหม่ -->
+      <div class="flex items-center gap-2">
+        <button id="soundToggleBtn" title="เปิด/ปิดเสียงเอฟเฟกต์" class="game-btn px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden md:inline" id="soundLabel">เสียงเปิด</span>
+        </button>
+        <button id="restartBtn" class="game-btn px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs sm:text-sm font-semibold shadow-md shadow-sky-600/30 flex items-center gap-1.5">
+          <span>🔄</span>
+          <span>สุ่มรอบใหม่</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- แถบสถานะ: เวลา คะแนน จุดที่เจอ และปุ่มใบ้ -->
+    <section class="glass-card rounded-2xl px-4 py-2.5 sm:py-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 items-center">
+      <!-- เวลา -->
+      <div id="timerBox" class="flex items-center gap-2.5 bg-slate-900/65 border border-white/5 rounded-xl px-3 py-2">
+        <span class="text-xl">⏱️</span>
+        <div>
+          <div class="text-[11px] text-slate-400">เวลาคงเหลือ</div>
+          <div id="timerDisplay" class="font-display-num text-lg sm:text-xl font-bold text-sky-300">01:30</div>
+        </div>
+      </div>
+
+      <!-- คะแนน -->
+      <div class="flex items-center gap-2.5 bg-slate-900/65 border border-white/5 rounded-xl px-3 py-2">
+        <span class="text-xl">⭐</span>
+        <div>
+          <div class="text-[11px] text-slate-400">คะแนนรวม</div>
+          <div id="scoreDisplay" class="font-display-num text-lg sm:text-xl font-bold text-amber-300">0</div>
+        </div>
+      </div>
+
+      <!-- จุดที่พบ -->
+      <div class="flex items-center gap-2.5 bg-slate-900/65 border border-white/5 rounded-xl px-3 py-2">
+        <span class="text-xl">🎯</span>
+        <div class="flex-1">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>จุดที่พบ</span>
+            <span id="foundCountText" class="font-display-num font-semibold text-emerald-400">0 / 5</span>
+          </div>
+          <div id="foundDots" class="flex items-center gap-1.5 mt-1">
+            <!-- สร้างจุด 5 จุดด้วย JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ปุ่มใบ้ -->
+      <div class="flex items-center justify-end">
+        <button id="hintBtn" class="game-btn w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2">
+          <span>💡</span>
+          <span>ใช้ตัวช่วยใบ้</span>
+          <span id="hintBadge" class="font-display-num px-2 py-0.5 rounded-full bg-slate-950/20 text-slate-950 text-xs font-bold">3</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- แถบแจ้งเตือนสถานะสั้นๆ (Toast Feedback) -->
+    <div id="feedbackBanner" class="min-h-[34px] flex items-center justify-center">
+      <div id="feedbackPill" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-slate-800/85 text-slate-200 border border-white/10 transition-all duration-200">
+        แตะหรือคลิกบนภาพซ้ายหรือขวาตรงจุดที่แตกต่างกันได้เลย!
+      </div>
+    </div>
+
+    <!-- พื้นที่กระดาน 2 ภาพ (ซ้าย: ต้นฉบับ, ขวา: ภาพที่ถูกดัดแปลง) -->
+    <main id="boardsContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5 items-stretch flex-1">
+      <!-- ภาพที่ 1 -->
+      <div class="glass-card rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between px-1.5 pb-2">
+          <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-sky-300">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            ภาพที่ 1 — ต้นฉบับ
+          </span>
+          <span id="levelNameLeft" class="text-[11px] sm:text-xs text-slate-400">ด่าน 1</span>
+        </div>
+        <div class="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950 shadow-inner">
+          <canvas id="canvasLeft" class="scene-canvas" aria-label="ภาพต้นฉบับฝั่งซ้าย"></canvas>
+        </div>
+      </div>
+
+      <!-- ภาพที่ 2 -->
+      <div class="glass-card rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between px-1.5 pb-2">
+          <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-purple-300">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            ภาพที่ 2 — ค้นหา 5 จุดต่าง
+          </span>
+          <span class="text-[11px] text-slate-400">หัก -5 วิ / -25 แต้ม เมื่อพลาด</span>
+        </div>
+        <div class="relative rounded-xl overflow-hidden border border-white/10 bg-slate-950 shadow-inner">
+          <canvas id="canvasRight" class="scene-canvas" aria-label="ภาพเปรียบเทียบฝั่งขวา"></canvas>
+        </div>
+      </div>
+    </main>
+
+    <!-- ส่วนท้าย -->
+    <footer class="text-center text-[11px] sm:text-xs text-slate-400 pb-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <span>วาดด้วย HTML5 Canvas 100% (ไม่มีลิงก์รูปภายนอก)</span>
+      <span>•</span>
+      <span>สุ่มจุดต่างใหม่ทุกครั้งที่กด "สุ่มรอบใหม่" หรือเปลี่ยนด่าน</span>
+    </footer>
+  </div>
+
+  <!-- โมดัลจบด่าน / หมดเวลา -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass-card max-w-md w-full rounded-3xl p-6 sm:p-7 text-center border border-white/15 space-y-5">
+      <div id="modalBadge" class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl shadow-lg shadow-emerald-500/30">
+        🏆
+      </div>
+      <div class="space-y-1.5">
+        <h2 id="modalTitle" class="text-2xl font-bold text-white">ยอดเยี่ยมมาก!</h2>
+        <p id="modalSubtitle" class="text-sm text-slate-300">คุณค้นพบจุดแตกต่างครบทั้ง 5 จุดแล้ว</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 bg-slate-900/75 rounded-2xl p-3.5 border border-white/5">
+        <div>
+          <div class="text-[11px] text-slate-400">คะแนนรอบนี้</div>
+          <div id="modalRoundScore" class="font-display-num text-lg font-bold text-amber-300">+0</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">เวลาที่เหลือ</div>
+          <div id="modalTimeLeft" class="font-display-num text-lg font-bold text-sky-300">00:00</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">คะแนนสะสม</div>
+          <div id="modalTotalScore" class="font-display-num text-lg font-bold text-emerald-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button id="replayLevelBtn" class="game-btn flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm border border-white/10">
+          เล่นด่านนี้อีกครั้ง
+        </button>
+        <button id="nextLevelBtn" class="game-btn flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25">
+          ไปด่านถัดไป →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * เกมจับผิดภาพ (Spot the Difference) — HTML5 Canvas Single-File Edition
+     * ออกแบบให้เล่นได้ทั้งบนเดสก์ท็อปและมือถือ โดยวาดฉากและจุดแตกต่างด้วยโค้ด
+     * รองรับการสุ่มตำแหน่ง/ตัวแปรของจุดต่างในแต่ละรอบ และเอฟเฟกต์เสียง Web Audio
+     * =========================================================================
+     */
+
+    // ค่าคงที่เชิงตรรกะของ Canvas (อัตราส่วน 4:3)
+    const LOGICAL_WIDTH = 640;
+    const LOGICAL_HEIGHT = 480;
+    const DIFFERENCES_PER_ROUND = 5;
+    const ROUND_DURATION_SEC = 90;
+    const INITIAL_HINTS = 3;
+
+    // รายละเอียดของทั้ง 3 ด่าน
+    const LEVELS = [
+      {
+        id: 0,
+        name: 'ด่าน 1: วิวภูเขาและบ้าน',
+        shortName: 'ภูเขาและบ้าน',
+        duration: 90,
+        accent: '#38bdf8'
+      },
+      {
+        id: 1,
+        name: 'ด่าน 2: เมืองยามค่ำคืน',
+        shortName: 'เมืองยามค่ำคืน',
+        duration: 90,
+        accent: '#a855f7'
+      },
+      {
+        id: 2,
+        name: 'ด่าน 3: ใต้ท้องทะเล',
+        shortName: 'ใต้ท้องทะเล',
+        duration: 90,
+        accent: '#2dd4bf'
+      }
+    ];
+
+    // ตัวสร้างเลขสุ่มแบบมี seed (Mulberry32) เพื่อให้ภาพซ้าย/ขวาในรอบเดียวกันนิ่งคงที่และวาดซ้ำได้แม่นยำ
+    function createRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randRange(rng, min, max) {
+      return min + (max - min) * rng();
+    }
+
+    function pickOne(rng, arr) {
+      return arr[Math.floor(rng() * arr.length)];
+    }
+
+    // ตัวสังเคราะห์เสียงเอฟเฟกต์ด้วย Web Audio API (ไม่ต้องพึ่งไฟล์เสียงภายนอก)
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playFound() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.055 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.055 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.24);
+        });
+      }
+
+      playWrong() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.24);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      }
+
+      playHint() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(990, now + 0.18);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+
+      playWin() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        chord.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.12, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.08 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.48);
+        });
+      }
+    }
+
+    // สถานะหลักของเกม
+    const state = {
+      levelIndex: 0,
+      roundSeed: Math.floor(Math.random() * 1e9),
+      timeLeft: ROUND_DURATION_SEC,
+      totalScore: 0,
+      roundScore: 0,
+      hintsLeft: INITIAL_HINTS,
+      differences: [], // รายการจุดต่าง 5 จุดในรอบปัจจุบัน
+      particles: [],   // เอฟเฟกต์ประกายไฟและวงกลมขยาย
+      wrongMarkers: [], // เครื่องหมายกากบาทชั่วคราวเมื่อคลิกผิด
+      hintTargetId: null,
+      hintExpiresAt: 0,
+      isRoundOver: false,
+      timerId: null,
+      animId: null
+    };
+
+    const sound = new SoundEngine();
+
+    // อ้างอิง DOM Elements
+    const els = {
+      canvasLeft: document.getElementById('canvasLeft'),
+      canvasRight: document.getElementById('canvasRight'),
+      boardsContainer: document.getElementById('boardsContainer'),
+      timerDisplay: document.getElementById('timerDisplay'),
+      timerBox: document.getElementById('timerBox'),
+      scoreDisplay: document.getElementById('scoreDisplay'),
+      foundCountText: document.getElementById('foundCountText'),
+      foundDots: document.getElementById('foundDots'),
+      hintBtn: document.getElementById('hintBtn'),
+      hintBadge: document.getElementById('hintBadge'),
+      restartBtn: document.getElementById('restartBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundIcon: document.getElementById('soundIcon'),
+      soundLabel: document.getElementById('soundLabel'),
+      feedbackPill: document.getElementById('feedbackPill'),
+      levelNameLeft: document.getElementById('levelNameLeft'),
+      levelTabs: Array.from(document.querySelectorAll('.level-tab')),
+      resultModal: document.getElementById('resultModal'),
+      modalBadge: document.getElementById('modalBadge'),
+      modalTitle: document.getElementById('modalTitle'),
+      modalSubtitle: document.getElementById('modalSubtitle'),
+      modalRoundScore: document.getElementById('modalRoundScore'),
+      modalTimeLeft: document.getElementById('modalTimeLeft'),
+      modalTotalScore: document.getElementById('modalTotalScore'),
+      replayLevelBtn: document.getElementById('replayLevelBtn'),
+      nextLevelBtn: document.getElementById('nextLevelBtn')
+    };
+
+    const ctxLeft = els.canvasLeft.getContext('2d');
+    const ctxRight = els.canvasRight.getContext('2d');
+
+    // ปรับความละเอียด Canvas ให้คมชัดตาม DPR และขนาดกล่อง โดยคงอัตราส่วน 4:3
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      [els.canvasLeft, els.canvasRight].forEach((canvas) => {
+        const rect = canvas.getBoundingClientRect();
+        const targetW = Math.max(300, Math.round((rect.width || LOGICAL_WIDTH) * dpr));
+        const targetH = Math.max(225, Math.round((rect.height || LOGICAL_HEIGHT) * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+      });
+    }
+
+    // แปลงพิกัดหน้าจอ (Mouse / Touch) เป็นพิกัดตรรกะของ Canvas (640 x 480)
+    function getCanvasLogicalPoint(canvas, clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      const x = ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+      const y = ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+      return { x, y };
+    }
+
+    // แสดงข้อความแจ้งเตือนสั้นๆ บริเวณแถบสถานะ
+    function setFeedback(message, tone = 'neutral') {
+      els.feedbackPill.textContent = message;
+      const toneMap = {
+        neutral: 'bg-slate-800/85 text-slate-200 border-white/10',
+        success: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+        danger: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+        warning: 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+      };
+      els.feedbackPill.className = `px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition-all duration-200 ${toneMap[tone] || toneMap.neutral}`;
+    }
+
+    function formatTime(sec) {
+      const clamped = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(clamped / 60);
+      const s = clamped % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    // อัปเดต UI สถานะทั้งหมด
+    function updateHUD() {
+      els.timerDisplay.textContent = formatTime(state.timeLeft);
+      if (state.timeLeft <= 15 && !state.isRoundOver) {
+        els.timerDisplay.className = 'font-display-num text-lg sm:text-xl font-bold text-rose-400 animate-pulse';
+        els.timerBox.classList.add('border-rose-500/40');
+      } else {
+        els.timerDisplay.className = 'font-display-num text-lg sm:text-xl font-bold text-sky-300';
+        els.timerBox.classList.remove('border-rose-500/40');
+      }
+
+      els.scoreDisplay.textContent = state.totalScore.toLocaleString('th-TH');
+
+      const foundCount = state.differences.filter((d) => d.found).length;
+      els.foundCountText.textContent = `${foundCount} / ${DIFFERENCES_PER_ROUND}`;
+
+      els.foundDots.innerHTML = '';
+      for (let i = 0; i < DIFFERENCES_PER_ROUND; i++) {
+        const dot = document.createElement('span');
+        const active = i < foundCount;
+        dot.className = `h-2.5 flex-1 rounded-full transition-all duration-300 ${
+          active
+            ? 'bg-gradient-to-r from-emerald-400 to-teal-300 shadow-sm shadow-emerald-400/60'
+            : 'bg-slate-700/80'
+        }`;
+        els.foundDots.appendChild(dot);
+      }
+
+      els.hintBadge.textContent = state.hintsLeft;
+      const unfoundExists = state.differences.some((d) => !d.found);
+      els.hintBtn.disabled = state.isRoundOver || state.hintsLeft <= 0 || !unfoundExists;
+
+      const lvl = LEVELS[state.levelIndex];
+      els.levelNameLeft.textContent = lvl.name;
+
+      els.levelTabs.forEach((tab, idx) => {
+        const selected = idx === state.levelIndex;
+        tab.className = `level-tab game-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap border transition-all ${
+          selected
+            ? 'bg-gradient-to-r from-sky-500/25 to-purple-500/25 text-white border-sky-400/60 shadow-sm'
+            : 'bg-slate-900/60 text-slate-400 hover:text-white border-white/10'
+        }`;
+      });
+    }
+
+    // =========================================================================
+    // ระบบสร้างฉากและสุ่มจุดแตกต่าง 5 จุด สำหรับแต่ละด่าน
+    // =========================================================================
+
+    function generateDifferencesForLevel(levelIdx, seed) {
+      const rng = createRng(seed + levelIdx * 7919);
+
+      // กลุ่มจุดที่สามารถสุ่มเลือกให้แตกต่างได้ในแต่ละด่าน (มีมากกว่า 5 จุดเพื่อให้สุ่มได้หลากหลาย)
+      const pools = {
+        0: [
+          {
+            key: 'sun',
+            label: 'พระอาทิตย์ / ก้อนเมฆบนฟ้า',
+            x: randRange(rng, 88, 128),
+            y: randRange(rng, 72, 98),
+            radius: 34,
+            variant: {
+              sunColor: pickOne(rng, ['#fde047', '#fb923c', '#facc15']),
+              hasRays: rng() > 0.45,
+              cloudOffsetX: randRange(rng, -18, 18)
+            }
+          },
+          {
+            key: 'bird_flock',
+            label: 'ฝูงนกบนท้องฟ้า',
+            x: randRange(rng, 330, 440),
+            y: randRange(rng, 75, 125),
+            radius: 36,
+            variant: {
+              count: Math.floor(randRange(rng, 2, 5)),
+              tilt: randRange(rng, -0.25, 0.25)
+            }
+          },
+          {
+            key: 'house_roof',
+            label: 'หลังคาและปล่องไฟบ้าน',
+            x: randRange(rng, 165, 225),
+            y: randRange(rng, 245, 295),
+            radius: 36,
+            variant: {
+              roofColor: pickOne(rng, ['#e11d48', '#2563eb', '#d97706', '#7c3aed']),
+              smokePuffs: Math.floor(randRange(rng, 1, 4))
+            }
+          },
+          {
+            key: 'house_door_window',
+            label: 'ประตูและหน้าต่างบ้าน',
+            x: randRange(rng, 185, 255),
+            y: randRange(rng, 315, 355),
+            radius: 34,
+            variant: {
+              doorColor: pickOne(rng, ['#10b981', '#f59e0b', '#ec4899', '#38bdf8']),
+              windowLit: rng() > 0.5
+            }
+          },
+          {
+            key: 'pine_tree',
+            label: 'ต้นสนข้างบ้าน',
+            x: randRange(rng, 82, 125),
+            y: randRange(rng, 295, 350),
+            radius: 34,
+            variant: {
+              foliageColor: pickOne(rng, ['#15803d', '#0d9488', '#65a30d']),
+              hasFruit: rng() > 0.4,
+              fruitColor: pickOne(rng, ['#ef4444', '#facc15', '#fb923c'])
+            }
+          },
+          {
+            key: 'pond_duck',
+            label: 'เป็ดหรือดอกบัวในลำธาร',
+            x: randRange(rng, 360, 475),
+            y: randRange(rng, 385, 430),
+            radius: 34,
+            variant: {
+              duckColor: pickOne(rng, ['#facc15', '#ffffff', '#fb923c']),
+              facingLeft: rng() > 0.5
+            }
+          },
+          {
+            key: 'wildflowers',
+            label: 'กอดอกไม้ริมทุ่ง',
+            x: randRange(rng, 505, 575),
+            y: randRange(rng, 340, 405),
+            radius: 34,
+            variant: {
+              petalColor: pickOne(rng, ['#f43f5e', '#c084fc', '#38bdf8', '#facc15']),
+              flowerCount: Math.floor(randRange(rng, 3, 6))
+            }
+          }
+        ],
+        1: [
+          {
+            key: 'moon_ufo',
+            label: 'ดวงจันทร์และดาวบนท้องฟ้า',
+            x: randRange(rng, 95, 145),
+            y: randRange(rng, 75, 115),
+            radius: 34,
+            variant: {
+              moonStyle: pickOne(rng, ['crescent', 'full', 'ringed']),
+              moonColor: pickOne(rng, ['#fef08a', '#bae6fd', '#fed7aa'])
+            }
+          },
+          {
+            key: 'tower_antenna',
+            label: 'ยอดหอคอยและสัญญาณไฟ',
+            x: randRange(rng, 195, 245),
+            y: randRange(rng, 125, 185),
+            radius: 34,
+            variant: {
+              beaconColor: pickOne(rng, ['#f43f5e', '#22c55e', '#38bdf8', '#facc15']),
+              doubleDish: rng() > 0.5
+            }
+          },
+          {
+            key: 'skyscraper_sign',
+            label: 'ป้ายไฟบนตึกสูง',
+            x: randRange(rng, 335, 415),
+            y: randRange(rng, 175, 235),
+            radius: 36,
+            variant: {
+              signColor: pickOne(rng, ['#ec4899', '#22d3ee', '#a3e635', '#fb923c']),
+              iconType: pickOne(rng, ['star', 'heart', 'bolt'])
+            }
+          },
+          {
+            key: 'building_windows',
+            label: 'หน้าต่างเปิดไฟบนตึก',
+            x: randRange(rng, 475, 555),
+            y: randRange(rng, 225, 305),
+            radius: 36,
+            variant: {
+              litColor: pickOne(rng, ['#fde047', '#67e8f9', '#f472b6']),
+              patternSeed: Math.floor(rng() * 1000)
+            }
+          },
+          {
+            key: 'car_lights',
+            label: 'รถยนต์บนถนนยามค่ำคืน',
+            x: randRange(rng, 145, 265),
+            y: randRange(rng, 395, 430),
+            radius: 36,
+            variant: {
+              carColor: pickOne(rng, ['#ef4444', '#3b82f6', '#10b981', '#f59e0b']),
+              hasRoofRack: rng() > 0.5
+            }
+          },
+          {
+            key: 'street_lamp',
+            label: 'โคมไฟถนนริมทาง',
+            x: randRange(rng, 375, 455),
+            y: randRange(rng, 345, 395),
+            radius: 32,
+            variant: {
+              lampColor: pickOne(rng, ['#fde047', '#c084fc', '#4ade80']),
+              tilted: rng() > 0.65
+            }
+          },
+          {
+            key: 'bridge_arch',
+            label: 'ไฟประดับบนสะพาน',
+            x: randRange(rng, 505, 585),
+            y: randRange(rng, 365, 415),
+            radius: 34,
+            variant: {
+              archColor: pickOne(rng, ['#38bdf8', '#f43f5e', '#facc15'])
+            }
+          }
+        ],
+        2: [
+          {
+            key: 'jellyfish',
+            label: 'แมงกะพรุนเรืองแสง',
+            x: randRange(rng, 105, 165),
+            y: randRange(rng, 95, 150),
+            radius: 36,
+            variant: {
+              bellColor: pickOne(rng, ['#f472b6', '#c084fc', '#38bdf8', '#fb7185']),
+              tentacles: Math.floor(randRange(rng, 3, 6))
+            }
+          },
+          {
+            key: 'sub_or_chest',
+            label: 'หีบสมบัติ / เรือดำน้ำจิ๋ว',
+            x: randRange(rng, 455, 545),
+            y: randRange(rng, 355, 410),
+            radius: 38,
+            variant: {
+              chestOpen: rng() > 0.4,
+              gemColor: pickOne(rng, ['#38bdf8', '#f43f5e', '#4ade80', '#facc15'])
+            }
+          },
+          {
+            key: 'main_fish',
+            label: 'ปลาการ์ตูน / ปลาใหญ่',
+            x: randRange(rng, 255, 355),
+            y: randRange(rng, 175, 245),
+            radius: 38,
+            variant: {
+              bodyColor: pickOne(rng, ['#fb923c', '#facc15', '#38bdf8', '#f43f5e']),
+              stripeCount: Math.floor(randRange(rng, 1, 4))
+            }
+          },
+          {
+            key: 'starfish',
+            label: 'ปลาดาวบนพื้นทราย',
+            x: randRange(rng, 145, 235),
+            y: randRange(rng, 395, 435),
+            radius: 34,
+            variant: {
+              starColor: pickOne(rng, ['#fb7185', '#facc15', '#a855f7', '#fb923c']),
+              arms: 5
+            }
+          },
+          {
+            key: 'coral_left',
+            label: 'ปะการังด้านซ้าย',
+            x: randRange(rng, 75, 125),
+            y: randRange(rng, 315, 375),
+            radius: 34,
+            variant: {
+              coralColor: pickOne(rng, ['#fb7185', '#f59e0b', '#e879f9', '#2dd4bf'])
+            }
+          },
+          {
+            key: 'seaweed',
+            label: 'สาหร่ายทะเลพริ้วไหว',
+            x: randRange(rng, 335, 405),
+            y: randRange(rng, 325, 395),
+            radius: 34,
+            variant: {
+              seaweedColor: pickOne(rng, ['#22c55e', '#10b981', '#84cc16']),
+              blades: Math.floor(randRange(rng, 2, 5))
+            }
+          },
+          {
+            key: 'bubbles',
+            label: 'กลุ่มฟองอากาศใต้น้ำ',
+            x: randRange(rng, 445, 535),
+            y: randRange(rng, 95, 165),
+            radius: 34,
+            variant: {
+              bubbleColor: pickOne(rng, ['#bae6fd', '#99f6e4', '#e9d5ff']),
+              count: Math.floor(randRange(rng, 3, 7))
+            }
+          }
+        ]
+      };
+
+      const candidatePool = pools[levelIdx] || pools[0];
+      // สับเปลี่ยนลำดับ pool แล้วเลือกมา 5 จุดที่ระยะห่างกันพอเหมาะ
+      const shuffled = [...candidatePool].sort(() => rng() - 0.5);
+      const selected = [];
+      for (const item of shuffled) {
+        const tooClose = selected.some(
+          (s) => Math.hypot(s.x - item.x, s.y - item.y) < 76
+        );
+        if (!tooClose) {
+          selected.push({
+            id: `diff_${selected.length}`,
+            found: false,
+            ...item
+          });
+        }
+        if (selected.length === DIFFERENCES_PER_ROUND) break;
+      }
+
+      // เผื่อกรณีสุ่มแล้วได้ไม่ครบ 5 จุด ให้เติมจากที่เหลือ
+      for (const item of shuffled) {
+        if (selected.length >= DIFFERENCES_PER_ROUND) break;
+        if (!selected.some((s) => s.key === item.key)) {
+          selected.push({
+            id: `diff_${selected.length}`,
+            found: false,
+            ...item
+          });
+        }
+      }
+
+      return selected;
+    }
+
+    // =========================================================================
+    // ฟังก์ชันวาดฉากแต่ละด่านลงบน Canvas (isModified = false คือภาพซ้าย, true คือภาพขวา)
+    // =========================================================================
+
+    function getDiffByKey(diffs, key) {
+      return diffs.find((d) => d.key === key && !d.found ? d : (d.key === key ? d : null));
+    }
+
+    function drawScene(ctx, levelIdx, diffs, isModified) {
+      ctx.save();
+      const scaleX = ctx.canvas.width / LOGICAL_WIDTH;
+      const scaleY = ctx.canvas.height / LOGICAL_HEIGHT;
+      ctx.scale(scaleX, scaleY);
+
+      if (levelIdx === 0) {
+        drawMountainHouseScene(ctx, diffs, isModified);
+      } else if (levelIdx === 1) {
+        drawNightCityScene(ctx, diffs, isModified);
+      } else {
+        drawUnderwaterScene(ctx, diffs, isModified);
+      }
+
+      ctx.restore();
+    }
+
+    // ด่าน 1: วิวภูเขาและบ้าน
+    function drawMountainHouseScene(ctx, diffs, isModified) {
+      const sunDiff = diffs.find((d) => d.key === 'sun');
+      const birdDiff = diffs.find((d) => d.key === 'bird_flock');
+      const roofDiff = diffs.find((d) => d.key === 'house_roof');
+      const doorDiff = diffs.find((d) => d.key === 'house_door_window');
+      const treeDiff = diffs.find((d) => d.key === 'pine_tree');
+      const duckDiff = diffs.find((d) => d.key === 'pond_duck');
+      const flowerDiff = diffs.find((d) => d.key === 'wildflowers');
+
+      // ท้องฟ้าไล่เฉด
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 310);
+      skyGrad.addColorStop(0, '#0ea5e9');
+      skyGrad.addColorStop(0.65, '#7dd3fc');
+      skyGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 320);
+
+      // พระอาทิตย์ (จุดต่าง 1)
+      const sx = sunDiff ? sunDiff.x : 108;
+      const sy = sunDiff ? sunDiff.y : 84;
+      const sunColor = isModified && sunDiff ? sunDiff.variant.sunColor : '#fde047';
+      const showRays = isModified && sunDiff ? sunDiff.variant.hasRays : true;
+
+      if (showRays) {
+        ctx.save();
+        ctx.strokeStyle = sunColor;
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.cos(ang) * 32, sy + Math.sin(ang) * 32);
+          ctx.lineTo(sx + Math.cos(ang) * 44, sy + Math.sin(ang) * 44);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle = sunColor;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ก้อนเมฆ
+      const cloudShift = isModified && sunDiff ? sunDiff.variant.cloudOffsetX : 0;
+      drawCloud(ctx, 235 + cloudShift, 82, 0.95);
+      drawCloud(ctx, 515, 95, 1.1);
+
+      // ภูเขาไกล
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(0, 270);
+      ctx.lineTo(150, 145);
+      ctx.lineTo(295, 270);
+      ctx.closePath();
+      ctx.fill();
+
+      // ยอดหิมะบนภูเขาซ้าย
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(150, 145);
+      ctx.lineTo(118, 192);
+      ctx.lineTo(142, 184);
+      ctx.lineTo(152, 196);
+      ctx.lineTo(164, 183);
+      ctx.lineTo(182, 192);
+      ctx.closePath();
+      ctx.fill();
+
+      // ภูเขาขวา
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(220, 275);
+      ctx.lineTo(410, 130);
+      ctx.lineTo(640, 275);
+      ctx.closePath();
+      ctx.fill();
+
+      // ยอดหิมะภูเขาขวา
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath();
+      ctx.moveTo(410, 130);
+      ctx.lineTo(372, 178);
+      ctx.lineTo(398, 170);
+      ctx.lineTo(410, 182);
+      ctx.lineTo(424, 169);
+      ctx.lineTo(448, 178);
+      ctx.closePath();
+      ctx.fill();
+
+      // ฝูงนก (จุดต่าง 2)
+      const bx = birdDiff ? birdDiff.x : 380;
+      const by = birdDiff ? birdDiff.y : 100;
+      const birdCount = isModified && birdDiff ? birdDiff.variant.count : 3;
+      const birdTilt = isModified && birdDiff ? birdDiff.variant.tilt : 0;
+      ctx.save();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < birdCount; i++) {
+        const ox = bx + (i - (birdCount - 1) / 2) * 24;
+        const oy = by + Math.abs(i - 1) * 7 + (i - 1) * 8 * birdTilt;
+        ctx.beginPath();
+        ctx.moveTo(ox - 9, oy + 4);
+        ctx.quadraticCurveTo(ox - 4, oy - 5, ox, oy + 1);
+        ctx.quadraticCurveTo(ox + 4, oy - 5, ox + 9, oy + 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // เนินหญ้าเขียว
+      const grassGrad = ctx.createLinearGradient(0, 260, 0, 480);
+      grassGrad.addColorStop(0, '#4ade80');
+      grassGrad.addColorStop(0.55, '#22c55e');
+      grassGrad.addColorStop(1, '#15803d');
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(0, 260, LOGICAL_WIDTH, 220);
+
+      // ลำธารสีฟ้า
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(310, 480);
+      ctx.bezierCurveTo(335, 410, 460, 395, 515, 340);
+      ctx.lineTo(575, 340);
+      ctx.bezierCurveTo(525, 405, 435, 425, 415, 480);
+      ctx.closePath();
+      ctx.fill();
+
+      // บ้านน้อย
+      const hx = 165;
+      const hy = 278;
+      // ปล่องไฟ
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(hx + 76, hy - 34, 18, 30);
+
+      // ควันปล่องไฟ
+      const smokeCount = isModified && roofDiff ? roofDiff.variant.smokePuffs : 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (let s = 0; s < smokeCount; s++) {
+        ctx.beginPath();
+        ctx.arc(hx + 85 + s * 10, hy - 44 - s * 12, 7 + s * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ตัวบ้าน
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 2;
+      ctx.fillRect(hx, hy, 112, 82);
+      ctx.strokeRect(hx, hy, 112, 82);
+
+      // หลังคา (จุดต่าง 3)
+      const roofColor = isModified && roofDiff ? roofDiff.variant.roofColor : '#e11d48';
+      ctx.fillStyle = roofColor;
+      ctx.beginPath();
+      ctx.moveTo(hx - 14, hy + 2);
+      ctx.lineTo(hx + 56, hy - 44);
+      ctx.lineTo(hx + 126, hy + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // ประตูและหน้าต่าง (จุดต่าง 4)
+      const doorColor = isModified && doorDiff ? doorDiff.variant.doorColor : '#854d0e';
+      const windowLit = isModified && doorDiff ? doorDiff.variant.windowLit : false;
+
+      ctx.fillStyle = doorColor;
+      ctx.fillRect(hx + 22, hy + 34, 24, 48);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(hx + 41, hy + 59, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = windowLit ? '#fef08a' : '#bae6fd';
+      ctx.fillRect(hx + 60, hy + 24, 30, 26);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hx + 60, hy + 24, 30, 26);
+      ctx.beginPath();
+      ctx.moveTo(hx + 75, hy + 24);
+      ctx.lineTo(hx + 75, hy + 50);
+      ctx.moveTo(hx + 60, hy + 37);
+      ctx.lineTo(hx + 90, hy + 37);
+      ctx.stroke();
+
+      // ต้นสน (จุดต่าง 5)
+      const tx = treeDiff ? treeDiff.x : 102;
+      const ty = treeDiff ? treeDiff.y : 322;
+      const foliageColor = isModified && treeDiff ? treeDiff.variant.foliageColor : '#166534';
+      const hasFruit = isModified && treeDiff ? treeDiff.variant.hasFruit : false;
+      const fruitColor = treeDiff ? treeDiff.variant.fruitColor : '#ef4444';
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tx - 6, ty + 24, 12, 22);
+
+      for (let tier = 0; tier < 3; tier++) {
+        const w = 44 - tier * 8;
+        const topY = ty - 26 + tier * 16;
+        ctx.fillStyle = foliageColor;
+        ctx.beginPath();
+        ctx.moveTo(tx, topY);
+        ctx.lineTo(tx - w / 2, topY + 24);
+        ctx.lineTo(tx + w / 2, topY + 24);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (hasFruit) {
+        ctx.fillStyle = fruitColor;
+        [
+          [-10, 4],
+          [11, 14],
+          [-6, 22]
+        ].forEach(([ox, oy]) => {
+          ctx.beginPath();
+          ctx.arc(tx + ox, ty + oy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // เป็ดในลำธาร (จุดต่าง 6)
+      const dx = duckDiff ? duckDiff.x : 418;
+      const dy = duckDiff ? duckDiff.y : 408;
+      const duckColor = isModified && duckDiff ? duckDiff.variant.duckColor : '#facc15';
+      const facingLeft = isModified && duckDiff ? duckDiff.variant.facingLeft : false;
+      ctx.save();
+      ctx.translate(dx, dy);
+      if (facingLeft) ctx.scale(-1, 1);
+      ctx.fillStyle = duckColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 15, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(11, -5, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(17, -6);
+      ctx.lineTo(24, -3);
+      ctx.lineTo(17, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(13, -6.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // ดอกไม้ริมทุ่ง (จุดต่าง 7)
+      const fx = flowerDiff ? flowerDiff.x : 540;
+      const fy = flowerDiff ? flowerDiff.y : 372;
+      const petalColor = isModified && flowerDiff ? flowerDiff.variant.petalColor : '#f43f5e';
+      const fCount = isModified && flowerDiff ? flowerDiff.variant.flowerCount : 4;
+      for (let i = 0; i < fCount; i++) {
+        const angle = (i / Math.max(1, fCount)) * Math.PI * 2;
+        const cx = fx + Math.cos(angle) * 16;
+        const cy = fy + Math.sin(angle) * 12;
+        drawMiniFlower(ctx, cx, cy, petalColor, '#fde047');
+      }
+    }
+
+    function drawCloud(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(-18, 4, 15, 0, Math.PI * 2);
+      ctx.arc(0, -4, 20, 0, Math.PI * 2);
+      ctx.arc(20, 4, 14, 0, Math.PI * 2);
+      ctx.roundRect(-24, 4, 52, 15, 8);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMiniFlower(ctx, x, y, petalColor, centerColor) {
+      ctx.fillStyle = petalColor;
+      for (let p = 0; p < 5; p++) {
+        const a = (p * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * 5.5, y + Math.sin(a) * 5.5, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = centerColor;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ด่าน 2: เมืองยามค่ำคืน
+    function drawNightCityScene(ctx, diffs, isModified) {
+      const moonDiff = diffs.find((d) => d.key === 'moon_ufo');
+      const towerDiff = diffs.find((d) => d.key === 'tower_antenna');
+      const signDiff = diffs.find((d) => d.key === 'skyscraper_sign');
+      const winDiff = diffs.find((d) => d.key === 'building_windows');
+      const carDiff = diffs.find((d) => d.key === 'car_lights');
+      const lampDiff = diffs.find((d) => d.key === 'street_lamp');
+      const bridgeDiff = diffs.find((d) => d.key === 'bridge_arch');
+
+      // ท้องฟ้ายามค่ำคืน
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, 390);
+      bgGrad.addColorStop(0, '#050816');
+      bgGrad.addColorStop(0.55, '#1e1b4b');
+      bgGrad.addColorStop(1, '#312e81');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 390);
+
+      // ดวงดาวระยิบระยับ
+      const starRng = createRng(4040);
+      for (let i = 0; i < 42; i++) {
+        const stx = starRng() * LOGICAL_WIDTH;
+        const sty = starRng() * 210;
+        const r = 0.9 + starRng() * 1.8;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.45 + starRng() * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(stx, sty, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ดวงจันทร์ (จุดต่าง 1)
+      const mx = moonDiff ? moonDiff.x : 120;
+      const my = moonDiff ? moonDiff.y : 92;
+      const moonStyle = isModified && moonDiff ? moonDiff.variant.moonStyle : 'crescent';
+      const moonColor = isModified && moonDiff ? moonDiff.variant.moonColor : '#fef08a';
+
+      ctx.save();
+      ctx.fillStyle = moonColor;
+      ctx.shadowColor = moonColor;
+      ctx.shadowBlur = 18;
+      if (moonStyle === 'crescent') {
+        ctx.beginPath();
+        ctx.arc(mx, my, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#141136';
+        ctx.beginPath();
+        ctx.arc(mx + 10, my - 5, 20, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(mx, my, 22, 0, Math.PI * 2);
+        ctx.fill();
+        if (moonStyle === 'ringed') {
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(mx, my, 36, 9, -0.25, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // อาคารและหอคอย
+      // หอคอยซ้าย (จุดต่าง 2)
+      const tx = towerDiff ? towerDiff.x : 220;
+      const ty = towerDiff ? towerDiff.y : 155;
+      const beaconColor = isModified && towerDiff ? towerDiff.variant.beaconColor : '#f43f5e';
+      const doubleDish = isModified && towerDiff ? towerDiff.variant.doubleDish : false;
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(182, 230, 76, 155);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(tx - 5, ty, 10, 75);
+
+      if (doubleDish) {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(tx - 14, ty + 24, 9, -0.8, 1.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tx + 14, ty + 34, 9, Math.PI - 1.2, Math.PI + 0.8);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = beaconColor;
+      ctx.beginPath();
+      ctx.arc(tx, ty - 4, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ตึกสูงกลาง (จุดต่าง 3)
+      const sx = signDiff ? signDiff.x : 375;
+      const sy = signDiff ? signDiff.y : 205;
+      const signColor = isModified && signDiff ? signDiff.variant.signColor : '#22d3ee';
+      const iconType = isModified && signDiff ? signDiff.variant.iconType : 'star';
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(320, 155, 110, 230);
+
+      // ป้ายไฟบนตึกสูง
+      ctx.save();
+      ctx.strokeStyle = signColor;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx - 24, sy - 18, 48, 36);
+      ctx.fillStyle = signColor;
+      if (iconType === 'star') {
+        drawStarShape(ctx, sx, sy, 5, 11, 5);
+        ctx.fill();
+      } else if (iconType === 'heart') {
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 9);
+        ctx.bezierCurveTo(sx - 15, sy - 2, sx - 10, sy - 12, sx, sy - 4);
+        ctx.bezierCurveTo(sx + 10, sy - 12, sx + 15, sy - 2, sx, sy + 9);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(sx + 3, sy - 11);
+        ctx.lineTo(sx - 7, sy + 1);
+        ctx.lineTo(sx, sy + 1);
+        ctx.lineTo(sx - 3, sy + 11);
+        ctx.lineTo(sx + 7, sy - 1);
+        ctx.lineTo(sx, sy - 1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // ตึกขวาและหน้าต่างเปิดไฟ (จุดต่าง 4)
+      const wx = winDiff ? winDiff.x : 515;
+      const wy = winDiff ? winDiff.y : 265;
+      const litColor = isModified && winDiff ? winDiff.variant.litColor : '#fde047';
+      const pSeed = isModified && winDiff ? winDiff.variant.patternSeed : 77;
+      const wRng = createRng(pSeed);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(465, 205, 105, 180);
+
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 3; col++) {
+          const px = 480 + col * 28;
+          const py = 222 + row * 28;
+          const nearTarget = Math.hypot(px - wx, py - wy) < 42;
+          const isLit = nearTarget ? wRng() > 0.25 : wRng() > 0.55;
+          ctx.fillStyle = isLit ? litColor : '#334155';
+          ctx.fillRect(px, py, 16, 16);
+        }
+      }
+
+      // สะพานไฟทางขวา (จุดต่าง 7)
+      const brx = bridgeDiff ? bridgeDiff.x : 545;
+      const bry = bridgeDiff ? bridgeDiff.y : 385;
+      const archColor = isModified && bridgeDiff ? bridgeDiff.variant.archColor : '#38bdf8';
+      ctx.strokeStyle = archColor;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(465, 385);
+      ctx.quadraticCurveTo(brx, bry - 32, 640, 385);
+      ctx.stroke();
+
+      // ถนนด้านล่าง
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 382, LOGICAL_WIDTH, 98);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 392, LOGICAL_WIDTH, 76);
+
+      // เส้นแบ่งเลนถนน
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([22, 18]);
+      ctx.beginPath();
+      ctx.moveTo(0, 430);
+      ctx.lineTo(LOGICAL_WIDTH, 430);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // โคมไฟถนน (จุดต่าง 6)
+      const lx = lampDiff ? lampDiff.x : 415;
+      const ly = lampDiff ? lampDiff.y : 370;
+      const lampColor = isModified && lampDiff ? lampDiff.variant.lampColor : '#fde047';
+      const tilted = isModified && lampDiff ? lampDiff.variant.tilted : false;
+      ctx.save();
+      ctx.translate(lx, ly);
+      if (tilted) ctx.rotate(-0.22);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, -24);
+      ctx.lineTo(12, -28);
+      ctx.stroke();
+      ctx.fillStyle = lampColor;
+      ctx.beginPath();
+      ctx.arc(13, -27, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // รถยนต์ (จุดต่าง 5)
+      const cx = carDiff ? carDiff.x : 205;
+      const cy = carDiff ? carDiff.y : 412;
+      const carColor = isModified && carDiff ? carDiff.variant.carColor : '#3b82f6';
+      const hasRoofRack = isModified && carDiff ? carDiff.variant.hasRoofRack : false;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (hasRoofRack) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-16, -24, 32, 5);
+      }
+      ctx.fillStyle = carColor;
+      ctx.beginPath();
+      ctx.roundRect(-34, -10, 68, 20, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-20, -20, 38, 13, 5);
+      ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(-15, -17, 13, 7);
+      ctx.fillRect(2, -17, 12, 7);
+
+      // ไฟหน้าและล้อ
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(32, -1, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.arc(-18, 11, 7.5, 0, Math.PI * 2);
+      ctx.arc(18, 11, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(-18, 11, 3, 0, Math.PI * 2);
+      ctx.arc(18, 11, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
+      let rot = (Math.PI / 2) * 3;
+      const step = Math.PI / spikes;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+    }
+
+    // ด่าน 3: ใต้ท้องทะเล
+    function drawUnderwaterScene(ctx, diffs, isModified) {
+      const jellyDiff = diffs.find((d) => d.key === 'jellyfish');
+      const chestDiff = diffs.find((d) => d.key === 'sub_or_chest');
+      const fishDiff = diffs.find((d) => d.key === 'main_fish');
+      const starDiff = diffs.find((d) => d.key === 'starfish');
+      const coralDiff = diffs.find((d) => d.key === 'coral_left');
+      const weedDiff = diffs.find((d) => d.key === 'seaweed');
+      const bubbleDiff = diffs.find((d) => d.key === 'bubbles');
+
+      // น้ำทะเลไล่เฉด
+      const waterGrad = ctx.createLinearGradient(0, 0, 0, 480);
+      waterGrad.addColorStop(0, '#06b6d4');
+      waterGrad.addColorStop(0.55, '#0284c7');
+      waterGrad.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 480);
+
+      // แสงแดดส่องจากผิวน้ำ
+      ctx.save();
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.09)';
+      [90, 235, 390, 530].forEach((rx) => {
+        ctx.beginPath();
+        ctx.moveTo(rx - 22, 0);
+        ctx.lineTo(rx + 28, 0);
+        ctx.lineTo(rx + 95, 360);
+        ctx.lineTo(rx + 15, 360);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // พื้นทรายใต้ทะเล
+      const sandGrad = ctx.createLinearGradient(0, 375, 0, 480);
+      sandGrad.addColorStop(0, '#fde68a');
+      sandGrad.addColorStop(1, '#d97706');
+      ctx.fillStyle = sandGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 392);
+      ctx.quadraticCurveTo(180, 372, 340, 395);
+      ctx.quadraticCurveTo(500, 415, 640, 385);
+      ctx.lineTo(640, 480);
+      ctx.lineTo(0, 480);
+      ctx.closePath();
+      ctx.fill();
+
+      // แมงกะพรุน (จุดต่าง 1)
+      const jx = jellyDiff ? jellyDiff.x : 135;
+      const jy = jellyDiff ? jellyDiff.y : 120;
+      const bellColor = isModified && jellyDiff ? jellyDiff.variant.bellColor : '#f472b6';
+      const tentacles = isModified && jellyDiff ? jellyDiff.variant.tentacles : 4;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 2.2;
+      for (let t = 0; t < tentacles; t++) {
+        const tx = jx - 14 + (t / Math.max(1, tentacles - 1)) * 28;
+        ctx.beginPath();
+        ctx.moveTo(tx, jy + 4);
+        ctx.quadraticCurveTo(tx + (t % 2 === 0 ? 7 : -7), jy + 22, tx, jy + 36);
+        ctx.stroke();
+      }
+      ctx.fillStyle = bellColor;
+      ctx.beginPath();
+      ctx.arc(jx, jy, 22, Math.PI, 0);
+      ctx.quadraticCurveTo(jx + 22, jy + 8, jx + 11, jy + 5);
+      ctx.quadraticCurveTo(jx, jy + 9, jx - 11, jy + 5);
+      ctx.quadraticCurveTo(jx - 22, jy + 8, jx - 22, jy);
+      ctx.fill();
+      ctx.restore();
+
+      // ปลาหลัก (จุดต่าง 3)
+      const fx = fishDiff ? fishDiff.x : 305;
+      const fy = fishDiff ? fishDiff.y : 210;
+      const bodyColor = isModified && fishDiff ? fishDiff.variant.bodyColor : '#fb923c';
+      const stripeCount = isModified && fishDiff ? fishDiff.variant.stripeCount : 2;
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      // หางปลา
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(-26, 0);
+      ctx.lineTo(-44, -15);
+      ctx.lineTo(-39, 0);
+      ctx.lineTo(-44, 15);
+      ctx.closePath();
+      ctx.fill();
+
+      // ลำตัวปลา
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 30, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ลายแถบ
+      ctx.fillStyle = '#ffffff';
+      for (let s = 0; s < stripeCount; s++) {
+        const sx = -10 + s * 13;
+        ctx.fillRect(sx, -15, 5, 30);
+      }
+
+      // ตาปลา
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(16, -4, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(17.5, -4, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // ปะการังซ้าย (จุดต่าง 5)
+      const cx = coralDiff ? coralDiff.x : 96;
+      const cy = coralDiff ? coralDiff.y : 352;
+      const coralColor = isModified && coralDiff ? coralDiff.variant.coralColor : '#fb7185';
+      ctx.save();
+      ctx.strokeStyle = coralColor;
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 24);
+      ctx.lineTo(cx, cy - 16);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx - 18, cy - 18);
+      ctx.moveTo(cx, cy - 4);
+      ctx.lineTo(cx + 18, cy - 20);
+      ctx.stroke();
+      ctx.restore();
+
+      // สาหร่ายทะเล (จุดต่าง 6)
+      const swx = weedDiff ? weedDiff.x : 368;
+      const swy = weedDiff ? weedDiff.y : 365;
+      const seaweedColor = isModified && weedDiff ? weedDiff.variant.seaweedColor : '#22c55e';
+      const blades = isModified && weedDiff ? weedDiff.variant.blades : 3;
+      ctx.save();
+      ctx.strokeStyle = seaweedColor;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      for (let b = 0; b < blades; b++) {
+        const bx = swx - 14 + (b / Math.max(1, blades - 1)) * 28;
+        ctx.beginPath();
+        ctx.moveTo(bx, swy + 25);
+        ctx.quadraticCurveTo(bx + (b % 2 === 0 ? 12 : -12), swy, bx + (b % 2 === 0 ? -8 : 8), swy - 28);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // หีบสมบัติ (จุดต่าง 2)
+      const chx = chestDiff ? chestDiff.x : 500;
+      const chy = chestDiff ? chestDiff.y : 384;
+      const chestOpen = isModified && chestDiff ? chestDiff.variant.chestOpen : false;
+      const gemColor = isModified && chestDiff ? chestDiff.variant.gemColor : '#38bdf8';
+
+      ctx.save();
+      ctx.translate(chx, chy);
+      if (chestOpen) {
+        ctx.fillStyle = gemColor;
+        ctx.beginPath();
+        ctx.arc(0, -14, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#92400e';
+        ctx.save();
+        ctx.translate(-24, -14);
+        ctx.rotate(-0.55);
+        ctx.fillRect(0, -12, 48, 12);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.roundRect(-24, -22, 48, 14, 6);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-24, -10, 48, 26);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-24, -10, 48, 26);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-4, -12, 8, 10);
+      ctx.restore();
+
+      // ปลาดาว (จุดต่าง 4)
+      const stx = starDiff ? starDiff.x : 192;
+      const sty = starDiff ? starDiff.y : 415;
+      const starColor = isModified && starDiff ? starDiff.variant.starColor : '#fb7185';
+      ctx.save();
+      ctx.fillStyle = starColor;
+      drawStarShape(ctx, stx, sty, 5, 19, 8.5);
+      ctx.fill();
+      ctx.restore();
+
+      // ฟองอากาศ (จุดต่าง 7)
+      const bux = bubbleDiff ? bubbleDiff.x : 490;
+      const buy = bubbleDiff ? bubbleDiff.y : 130;
+      const bubbleColor = isModified && bubbleDiff ? bubbleDiff.variant.bubbleColor : '#bae6fd';
+      const bCount = isModified && bubbleDiff ? bubbleDiff.variant.count : 4;
+      const bRng = createRng(909);
+      ctx.save();
+      ctx.strokeStyle = bubbleColor;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < bCount; i++) {
+        const ox = bux + (bRng() - 0.5) * 38;
+        const oy = buy + (bRng() - 0.5) * 42;
+        const r = 4 + bRng() * 7;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // วาดเครื่องหมายจุดที่พบแล้ว เอฟเฟกต์วงกลม ประกายไฟ และคำใบ้ บนทั้ง 2 Canvas
+    // =========================================================================
+
+    function drawOverlays(ctx, nowMs) {
+      ctx.save();
+      const scaleX = ctx.canvas.width / LOGICAL_WIDTH;
+      const scaleY = ctx.canvas.height / LOGICAL_HEIGHT;
+      ctx.scale(scaleX, scaleY);
+
+      // 1. วงกลมสีเขียวแสดงจุดที่พบแล้ว
+      state.differences.forEach((diff) => {
+        if (!diff.found) return;
+        const pulse = 1 + Math.sin(nowMs * 0.006) * 0.06;
+        ctx.save();
+        ctx.strokeStyle = '#4ade80';
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.16)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(diff.x, diff.y, diff.radius * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // ป้ายเครื่องหมายถูกเล็กๆ
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(diff.x + diff.radius * 0.68, diff.y - diff.radius * 0.68, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#052e16';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(diff.x + diff.radius * 0.68 - 4.5, diff.y - diff.radius * 0.68);
+        ctx.lineTo(diff.x + diff.radius * 0.68 - 1, diff.y - diff.radius * 0.68 + 4);
+        ctx.lineTo(diff.x + diff.radius * 0.68 + 5, diff.y - diff.radius * 0.68 - 4);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 2. วงกลมใบ้ (Hint) ชั่วคราว
+      if (state.hintTargetId && nowMs < state.hintExpiresAt) {
+        const target = state.differences.find((d) => d.id === state.hintTargetId && !d.found);
+        if (target) {
+          const remainingRatio = Math.max(0, (state.hintExpiresAt - nowMs) / 2600);
+          const wave = 1 + Math.sin(nowMs * 0.014) * 0.14;
+          ctx.save();
+          ctx.strokeStyle = `rgba(251, 191, 36, ${0.35 + remainingRatio * 0.65})`;
+          ctx.fillStyle = `rgba(251, 191, 36, ${0.12 * remainingRatio})`;
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(target.x, target.y, target.radius * 1.12 * wave, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 3. เครื่องหมายกากบาทเมื่อคลิกผิด
+      state.wrongMarkers.forEach((m) => {
+        const alpha = Math.max(0, 1 - (nowMs - m.bornAt) / 650);
+        if (alpha <= 0) return;
+        ctx.save();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${alpha})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        const s = 11;
+        ctx.beginPath();
+        ctx.moveTo(m.x - s, m.y - s);
+        ctx.lineTo(m.x + s, m.y + s);
+        ctx.moveTo(m.x + s, m.y - s);
+        ctx.lineTo(m.x - s, m.y + s);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 4. เอฟเฟกต์ประกายไฟและวงกลมขยายเมื่อกดเจอจุดต่าง
+      state.particles.forEach((p) => {
+        const lifeRatio = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        if (p.type === 'ring') {
+          const r = p.startR + (p.endR - p.startR) * (1 - lifeRatio);
+          ctx.strokeStyle = `hsla(${p.hue}, 95%, 65%, ${lifeRatio})`;
+          ctx.lineWidth = 3.5 * lifeRatio + 1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = `hsla(${p.hue}, 95%, 65%, ${lifeRatio})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * lifeRatio, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    function spawnFoundEffect(x, y) {
+      const now = performance.now();
+      // วงกลมขยาย 2 ชั้น
+      state.particles.push({
+        type: 'ring',
+        x,
+        y,
+        startR: 12,
+        endR: 62,
+        hue: 145,
+        life: 0.55,
+        maxLife: 0.55
+      });
+      state.particles.push({
+        type: 'ring',
+        x,
+        y,
+        startR: 6,
+        endR: 42,
+        hue: 48,
+        life: 0.42,
+        maxLife: 0.42
+      });
+
+      // ประกายไฟ 24 เม็ด
+      for (let i = 0; i < 24; i++) {
+        const angle = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.25;
+        const speed = 55 + Math.random() * 125;
+        state.particles.push({
+          type: 'spark',
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 3.5,
+          hue: i % 2 === 0 ? 145 : 48,
+          life: 0.5 + Math.random() * 0.25,
+          maxLife: 0.75
+        });
+      }
+      state.wrongMarkers = state.wrongMarkers.filter((m) => now - m.bornAt < 650);
+    }
+
+    function updateParticles(dt, nowMs) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        if (p.type === 'spark') {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 180 * dt; // แรงโน้มถ่วงเบาๆ
+        }
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+        }
+      }
+      state.wrongMarkers = state.wrongMarkers.filter((m) => nowMs - m.bornAt < 650);
+    }
+
+    // ลูปเรนเดอร์หลัก (60fps)
+    let lastFrameTime = performance.now();
+    function renderLoop(nowMs) {
+      const dt = Math.min(0.05, (nowMs - lastFrameTime) / 1000);
+      lastFrameTime = nowMs;
+
+      resizeCanvases();
+      updateParticles(dt, nowMs);
+
+      drawScene(ctxLeft, state.levelIndex, state.differences, false);
+      drawOverlays(ctxLeft, nowMs);
+
+      drawScene(ctxRight, state.levelIndex, state.differences, true);
+      drawOverlays(ctxRight, nowMs);
+
+      state.animId = requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // การจัดการการคลิก / แตะบนภาพ และกติกาเกม
+    // =========================================================================
+
+    function triggerShake() {
+      els.boardsContainer.classList.remove('shake-effect');
+      void els.boardsContainer.offsetWidth; // รีเซ็ต CSS animation
+      els.boardsContainer.classList.add('shake-effect');
+    }
+
+    function handleCanvasPress(canvas, clientX, clientY) {
+      if (state.isRoundOver) return;
+      sound.ensureContext();
+
+      const pt = getCanvasLogicalPoint(canvas, clientX, clientY);
+      const hit = state.differences.find(
+        (d) => !d.found && Math.hypot(pt.x - d.x, pt.y - d.y) <= d.radius + 8
+      );
+
+      if (hit) {
+        hit.found = true;
+        if (state.hintTargetId === hit.id) {
+          state.hintTargetId = null;
+        }
+        const earned = 100;
+        state.roundScore += earned;
+        state.totalScore += earned;
+
+        spawnFoundEffect(hit.x, hit.y);
+        sound.playFound();
+        setFeedback(`เจอแล้ว! "${hit.label}" (+${earned} คะแนน)`, 'success');
+        updateHUD();
+
+        const allFound = state.differences.every((d) => d.found);
+        if (allFound) {
+          finishRound(true);
+        }
+      } else {
+        // คลิกผิด: หัก 5 วินาที และ 25 คะแนน (คะแนนรวมไม่ติดลบ)
+        state.timeLeft = Math.max(0, state.timeLeft - 5);
+        const penalty = Math.min(25, state.totalScore);
+        state.roundScore -= penalty;
+        state.totalScore = Math.max(0, state.totalScore - 25);
+
+        state.wrongMarkers.push({
+          x: pt.x,
+          y: pt.y,
+          bornAt: performance.now()
+        });
+        triggerShake();
+        sound.playWrong();
+        setFeedback('ยังไม่ใช่นะ! หักเวลา -5 วิ และ -25 คะแนน', 'danger');
+        updateHUD();
+
+        if (state.timeLeft <= 0) {
+          finishRound(false);
+        }
+      }
+    }
+
+    function useHint() {
+      if (state.isRoundOver || state.hintsLeft <= 0) return;
+      const unfound = state.differences.filter((d) => !d.found);
+      if (unfound.length === 0) return;
+
+      const target = unfound.find((d) => d.id === state.hintTargetId) || pickOne(Math.random.bind(Math), unfound);
+      state.hintsLeft -= 1;
+      state.hintTargetId = target.id;
+      state.hintExpiresAt = performance.now() + 2600;
+
+      sound.playHint();
+      setFeedback(`คำใบ้: ลองมองบริเวณ "${target.label}" ดูสิ!`, 'warning');
+      updateHUD();
+    }
+
+    function finishRound(isWin) {
+      if (state.isRoundOver) return;
+      state.isRoundOver = true;
+      stopTimer();
+
+      let bonus = 0;
+      if (isWin) {
+        bonus = Math.ceil(state.timeLeft) * 5;
+        state.roundScore += bonus;
+        state.totalScore += bonus;
+        sound.playWin();
+      }
+
+      updateHUD();
+
+      els.resultModal.classList.remove('hidden');
+      els.resultModal.classList.add('flex');
+
+      if (isWin) {
+        els.modalBadge.className = 'w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl shadow-lg shadow-emerald-500/30';
+        els.modalBadge.textContent = '🏆';
+        els.modalTitle.textContent = 'ผ่านด่านสำเร็จ!';
+        els.modalSubtitle.textContent = `คุณพบจุดแตกต่างครบทั้ง 5 จุด (โบนัสเวลา +${bonus} คะแนน)`;
+      } else {
+        els.modalBadge.className = 'w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center text-3xl shadow-lg shadow-rose-500/30';
+        els.modalBadge.textContent = '⌛';
+        els.modalTitle.textContent = 'หมดเวลาแล้ว!';
+        const foundCnt = state.differences.filter((d) => d.found).length;
+        els.modalSubtitle.textContent = `คุณพบไปแล้ว ${foundCnt} จาก 5 จุด ลองสุ่มรอบใหม่หรือเปลี่ยนด่านได้เลย`;
+      }
+
+      els.modalRoundScore.textContent = `${state.roundScore >= 0 ? '+' : ''}${state.roundScore}`;
+      els.modalTimeLeft.textContent = formatTime(state.timeLeft);
+      els.modalTotalScore.textContent = state.totalScore.toLocaleString('th-TH');
+    }
+
+    function hideModal() {
+      els.resultModal.classList.add('hidden');
+      els.resultModal.classList.remove('flex');
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timerId = setInterval(() => {
+        if (state.isRoundOver) return;
+        state.timeLeft = Math.max(0, state.timeLeft - 1);
+        updateHUD();
+        if (state.timeLeft <= 0) {
+          finishRound(false);
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function initRound(levelIdx = state.levelIndex, keepHints = true) {
+      hideModal();
+      state.levelIndex = levelIdx;
+      state.roundSeed = Math.floor(Math.random() * 1e9) + 1;
+      state.timeLeft = LEVELS[levelIdx].duration;
+      state.roundScore = 0;
+      if (!keepHints) {
+        state.hintsLeft = INITIAL_HINTS;
+      }
+      state.differences = generateDifferencesForLevel(levelIdx, state.roundSeed);
+      state.particles = [];
+      state.wrongMarkers = [];
+      state.hintTargetId = null;
+      state.hintExpiresAt = 0;
+      state.isRoundOver = false;
+
+      setFeedback(`เริ่ม "${LEVELS[levelIdx].name}" — ค้นหาจุดแตกต่างให้ครบ 5 จุด!`, 'neutral');
+      updateHUD();
+      startTimer();
+    }
+
+    // =========================================================================
+    // ผูก Event Listeners รองรับทั้งเมาส์และหน้าจอสัมผัส (Touch)
+    // =========================================================================
+
+    function bindCanvasEvents(canvas) {
+      let touchHandled = false;
+
+      canvas.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length > 0) {
+            touchHandled = true;
+            const t = e.touches[0];
+            handleCanvasPress(canvas, t.clientX, t.clientY);
+          }
+        },
+        { passive: true }
+      );
+
+      canvas.addEventListener('click', (e) => {
+        if (touchHandled) {
+          touchHandled = false;
+          return;
+        }
+        handleCanvasPress(canvas, e.clientX, e.clientY);
+      });
+    }
+
+    bindCanvasEvents(els.canvasLeft);
+    bindCanvasEvents(els.canvasRight);
+
+    els.levelTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const idx = Number(tab.dataset.level);
+        initRound(idx, true);
+      });
+    });
+
+    els.restartBtn.addEventListener('click', () => {
+      initRound(state.levelIndex, true);
+    });
+
+    els.hintBtn.addEventListener('click', useHint);
+
+    els.soundToggleBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      if (sound.enabled) {
+        sound.ensureContext();
+        els.soundIcon.textContent = '🔊';
+        els.soundLabel.textContent = 'เสียงเปิด';
+      } else {
+        els.soundIcon.textContent = '🔇';
+        els.soundLabel.textContent = 'ปิดเสียง';
+      }
+    });
+
+    els.replayLevelBtn.addEventListener('click', () => {
+      initRound(state.levelIndex, true);
+    });
+
+    els.nextLevelBtn.addEventListener('click', () => {
+      const nextIdx = (state.levelIndex + 1) % LEVELS.length;
+      initRound(nextIdx, true);
+    });
+
+    window.addEventListener('resize', resizeCanvases);
+
+    // เริ่มต้นเกมเมื่อโหลดหน้าเสร็จ
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvases();
+      initRound(0, false);
+      state.animId = requestAnimationFrame(renderLoop);
+    });
+  </script>
+</body>
+</html>
+```
